@@ -13,10 +13,18 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 public class SecurityConfig {
 
+    private final JwtFilter jwtFilter;
+    private final CustomUserService customUserService;
+
+    public SecurityConfig(JwtFilter jwtFilter , CustomUserService customUserService) {
+        this.jwtFilter = jwtFilter;
+        this.customUserService = customUserService;
+    }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -28,13 +36,11 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
+
     @Bean
-    public AuthenticationProvider authenticationProvider(
-            CustomUserService customUserService,
-            PasswordEncoder passwordEncoder
-    ){
+    public AuthenticationProvider authenticationProvider(){
         DaoAuthenticationProvider daoAuthenticationProvider = new DaoAuthenticationProvider(customUserService);
-        daoAuthenticationProvider.setPasswordEncoder(passwordEncoder);
+        daoAuthenticationProvider.setPasswordEncoder(passwordEncoder());
         return daoAuthenticationProvider;
     }
 
@@ -44,13 +50,16 @@ public class SecurityConfig {
         return httpSecurity
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth ->
-                        auth.requestMatchers("/auth/v1/**").permitAll()
+                        auth.requestMatchers("/api/v1/auth/**").permitAll()
                                 .anyRequest().authenticated())
 
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .httpBasic(AbstractHttpConfigurer::disable)
+                .authenticationProvider(authenticationProvider())
+                .addFilterBefore(jwtFilter ,  UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
+
+
 
 }
